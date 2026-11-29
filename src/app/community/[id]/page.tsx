@@ -22,11 +22,12 @@ import {
   School,
 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
+import { AutoTextarea } from "../../../components/ui/auto-textarea";
 import { Separator } from "../../../components/ui/separator";
 import {
   createArticleComment,
   deleteArticle,
+  deleteComment,
   getArticleComments,
   getArticleDetail,
   scrapArticle,
@@ -72,6 +73,7 @@ type UiComment = {
   content: string;
   date: string;
   parentId?: number | string;
+  isAuthor: boolean;
 };
 const typeLabel: Record<string, string> = {
   question: "질문",
@@ -188,8 +190,13 @@ function toUiComment(comment: CommentItem): UiComment {
     content: comment.content,
     date: formatDate(comment.createdAt),
     parentId: comment.parentId ?? undefined,
+    isAuthor: comment.isAuthor ?? comment.author ?? false,
   };
 }
+
+/** Enter = 전송, Shift+Enter = 줄바꿈. 한글 조합 중 Enter는 무시 */
+const isSubmitEnter = (e: React.KeyboardEvent) =>
+  e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing;
 
 const CommunityDetailPage = () => {
   const { id } = useParams();
@@ -347,6 +354,30 @@ const CommunityDetailPage = () => {
     } catch (err) {
       console.error("스크랩 처리 실패:", err);
       alert("스크랩 처리에 실패했습니다.");
+    }
+  };
+
+  const handleDeleteComment = async (commentId: number | string) => {
+    if (!id) return;
+    if (!window.confirm("이 댓글을 삭제하시겠습니까?")) return;
+
+    try {
+      await deleteComment(commentId);
+
+      trackEvent("comment_delete", {
+        article_id: String(id),
+      });
+
+      const commentData = await getArticleComments(String(id));
+      const nextComments = (commentData.result ?? []).map(toUiComment);
+
+      setComments(nextComments);
+      setPost((prev) =>
+        prev ? { ...prev, comments: nextComments.length } : prev,
+      );
+    } catch (err) {
+      console.error("댓글 삭제 실패:", err);
+      alert("댓글 삭제에 실패했습니다.");
     }
   };
 
@@ -524,6 +555,11 @@ const CommunityDetailPage = () => {
           )}
 
           <style>{`
+  /* 에디터(ProseMirror)와 동일하게 공백/줄바꿈 유지 */
+  .article-content { white-space: pre-wrap; word-break: break-word; }
+  /* 빈 줄(<p></p>)이 높이 0으로 접히지 않도록 한 줄 높이 확보 */
+  .article-content p:empty::before { content: "\\00a0"; }
+
   .article-content h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; display: block; }
   .article-content h2 { font-size: 1.5em; font-weight: 700; margin: 0.75em 0; display: block; }
   .article-content h3 { font-size: 1.25em; font-weight: 600; margin: 0.83em 0; display: block; }
@@ -673,11 +709,23 @@ const CommunityDetailPage = () => {
                     <span className="text-sm font-medium text-foreground">
                       {comment.author}
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      {comment.date}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {comment.date}
+                      </span>
+                      {comment.isAuthor && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteComment(comment.id)}
+                          className="text-xs text-muted-foreground hover:text-destructive"
+                          aria-label="댓글 삭제"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-sm text-foreground leading-relaxed">
+                  <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
                     {comment.content}
                   </p>
                   <button
@@ -704,22 +752,34 @@ const CommunityDetailPage = () => {
                       <span className="text-xs text-muted-foreground">
                         {reply.date}
                       </span>
+                      {reply.isAuthor && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteComment(reply.id)}
+                          className="ml-auto text-xs text-muted-foreground hover:text-destructive"
+                          aria-label="답글 삭제"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
-                    <p className="text-sm text-foreground leading-relaxed">
+                    <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
                       {reply.content}
                     </p>
                   </div>
                 ))}
 
                 {replyTo === comment.id && (
-                  <div className="ml-6 mt-2 flex gap-2">
-                    <Input
+                  <div className="ml-6 mt-2 flex gap-2 items-end">
+                    <AutoTextarea
                       placeholder={`${comment.author}님에게 답글 입력...`}
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.nativeEvent.isComposing) return;
-                        if (e.key === "Enter") handleSubmitComment();
+                        if (isSubmitEnter(e)) {
+                          e.preventDefault();
+                          handleSubmitComment();
+                        }
                       }}
                       className="text-sm bg-card"
                     />
@@ -737,8 +797,8 @@ const CommunityDetailPage = () => {
             ))}
           </div>
 
-          <div className="flex gap-2 mt-5 bg-card p-3 rounded-xl border shadow-sm">
-            <Input
+          <div className="flex gap-2 mt-5 items-end bg-card p-3 rounded-xl border shadow-sm">
+            <AutoTextarea
               placeholder={
                 replyTo !== null
                   ? "답글을 입력하세요..."
@@ -749,9 +809,10 @@ const CommunityDetailPage = () => {
                 if (replyTo === null) setCommentText(e.target.value);
               }}
               onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (replyTo === null && e.key === "Enter")
+                if (replyTo === null && isSubmitEnter(e)) {
+                  e.preventDefault();
                   handleSubmitComment();
+                }
               }}
               className="bg-muted/50 border-none"
             />
