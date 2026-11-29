@@ -521,6 +521,11 @@ const CommunityDetailPage = () => {
           )}
 
           <style>{`
+  /* 에디터(ProseMirror)와 동일하게 공백/줄바꿈 유지 */
+  .article-content { white-space: pre-wrap; word-break: break-word; }
+  /* 빈 줄(<p></p>)이 높이 0으로 접히지 않도록 한 줄 높이 확보 */
+  .article-content p:empty::before { content: "\\00a0"; }
+
   .article-content h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; display: block; }
   .article-content h2 { font-size: 1.5em; font-weight: 700; margin: 0.75em 0; display: block; }
   .article-content h3 { font-size: 1.25em; font-weight: 600; margin: 0.83em 0; display: block; }
