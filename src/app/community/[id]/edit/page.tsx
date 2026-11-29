@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Image from "@tiptap/extension-image";
@@ -111,6 +111,20 @@ const topicIconMap: Record<TopicFilter, React.ReactNode> = {
 };
 
 const MenuBar = ({ editor }: { editor: any }) => {
+  // 선택 영역이 바뀔 때마다 툴바 활성 상태를 다시 계산
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: e }: { editor: any }) => ({
+      h1: e?.isActive("heading", { level: 1 }) ?? false,
+      h2: e?.isActive("heading", { level: 2 }) ?? false,
+      h3: e?.isActive("heading", { level: 3 }) ?? false,
+      bold: e?.isActive("bold") ?? false,
+      italic: e?.isActive("italic") ?? false,
+      bulletList: e?.isActive("bulletList") ?? false,
+      orderedList: e?.isActive("orderedList") ?? false,
+    }),
+  });
+
   if (!editor) return null;
 
   const btn = (active: boolean) =>
@@ -125,21 +139,21 @@ const MenuBar = ({ editor }: { editor: any }) => {
       <button
         type="button"
         onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-        className={btn(editor.isActive("heading", { level: 1 }))}
+        className={btn(active.h1)}
       >
         <Heading1 className="h-4 w-4" />
       </button>
       <button
         type="button"
         onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-        className={btn(editor.isActive("heading", { level: 2 }))}
+        className={btn(active.h2)}
       >
         <Heading2 className="h-4 w-4" />
       </button>
       <button
         type="button"
         onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-        className={btn(editor.isActive("heading", { level: 3 }))}
+        className={btn(active.h3)}
       >
         <Heading3 className="h-4 w-4" />
       </button>
@@ -149,14 +163,14 @@ const MenuBar = ({ editor }: { editor: any }) => {
       <button
         type="button"
         onClick={() => editor.chain().focus().toggleBold().run()}
-        className={btn(editor.isActive("bold"))}
+        className={btn(active.bold)}
       >
         <Bold className="h-4 w-4" />
       </button>
       <button
         type="button"
         onClick={() => editor.chain().focus().toggleItalic().run()}
-        className={btn(editor.isActive("italic"))}
+        className={btn(active.italic)}
       >
         <Italic className="h-4 w-4" />
       </button>
@@ -166,14 +180,14 @@ const MenuBar = ({ editor }: { editor: any }) => {
       <button
         type="button"
         onClick={() => editor.chain().focus().toggleBulletList().run()}
-        className={btn(editor.isActive("bulletList"))}
+        className={btn(active.bulletList)}
       >
         <List className="h-4 w-4" />
       </button>
       <button
         type="button"
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        className={btn(editor.isActive("orderedList"))}
+        className={btn(active.orderedList)}
       >
         <ListOrdered className="h-4 w-4" />
       </button>
