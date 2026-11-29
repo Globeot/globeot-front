@@ -22,7 +22,7 @@ import {
   School,
 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
+import { AutoTextarea } from "../../../components/ui/auto-textarea";
 import { Separator } from "../../../components/ui/separator";
 import {
   createArticleComment,
@@ -190,6 +190,10 @@ function toUiComment(comment: CommentItem): UiComment {
     parentId: comment.parentId ?? undefined,
   };
 }
+
+/** Enter = 전송, Shift+Enter = 줄바꿈. 한글 조합 중 Enter는 무시 */
+const isSubmitEnter = (e: React.KeyboardEvent) =>
+  e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing;
 
 const CommunityDetailPage = () => {
   const { id } = useParams();
@@ -679,7 +683,7 @@ const CommunityDetailPage = () => {
                       {comment.date}
                     </span>
                   </div>
-                  <p className="text-sm text-foreground leading-relaxed">
+                  <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
                     {comment.content}
                   </p>
                   <button
@@ -707,21 +711,24 @@ const CommunityDetailPage = () => {
                         {reply.date}
                       </span>
                     </div>
-                    <p className="text-sm text-foreground leading-relaxed">
+                    <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
                       {reply.content}
                     </p>
                   </div>
                 ))}
 
                 {replyTo === comment.id && (
-                  <div className="ml-6 mt-2 flex gap-2">
-                    <Input
+                  <div className="ml-6 mt-2 flex gap-2 items-end">
+                    <AutoTextarea
                       placeholder={`${comment.author}님에게 답글 입력...`}
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
-                      onKeyDown={(e) =>
-                        e.key === "Enter" && handleSubmitComment()
-                      }
+                      onKeyDown={(e) => {
+                        if (isSubmitEnter(e)) {
+                          e.preventDefault();
+                          handleSubmitComment();
+                        }
+                      }}
                       className="text-sm bg-card"
                     />
                     <Button
@@ -738,8 +745,8 @@ const CommunityDetailPage = () => {
             ))}
           </div>
 
-          <div className="flex gap-2 mt-5 bg-card p-3 rounded-xl border shadow-sm">
-            <Input
+          <div className="flex gap-2 mt-5 items-end bg-card p-3 rounded-xl border shadow-sm">
+            <AutoTextarea
               placeholder={
                 replyTo !== null
                   ? "답글을 입력하세요..."
@@ -750,8 +757,10 @@ const CommunityDetailPage = () => {
                 if (replyTo === null) setCommentText(e.target.value);
               }}
               onKeyDown={(e) => {
-                if (replyTo === null && e.key === "Enter")
+                if (replyTo === null && isSubmitEnter(e)) {
+                  e.preventDefault();
                   handleSubmitComment();
+                }
               }}
               className="bg-muted/50 border-none"
             />
