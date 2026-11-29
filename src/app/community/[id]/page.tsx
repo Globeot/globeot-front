@@ -27,6 +27,7 @@ import { Separator } from "../../../components/ui/separator";
 import {
   createArticleComment,
   deleteArticle,
+  deleteComment,
   getArticleComments,
   getArticleDetail,
   scrapArticle,
@@ -72,6 +73,7 @@ type UiComment = {
   content: string;
   date: string;
   parentId?: number | string;
+  isAuthor: boolean;
 };
 const typeLabel: Record<string, string> = {
   question: "질문",
@@ -188,6 +190,7 @@ function toUiComment(comment: CommentItem): UiComment {
     content: comment.content,
     date: formatDate(comment.createdAt),
     parentId: comment.parentId ?? undefined,
+    isAuthor: comment.isAuthor ?? comment.author ?? false,
   };
 }
 
@@ -348,6 +351,30 @@ const CommunityDetailPage = () => {
     } catch (err) {
       console.error("스크랩 처리 실패:", err);
       alert("스크랩 처리에 실패했습니다.");
+    }
+  };
+
+  const handleDeleteComment = async (commentId: number | string) => {
+    if (!id) return;
+    if (!window.confirm("이 댓글을 삭제하시겠습니까?")) return;
+
+    try {
+      await deleteComment(commentId);
+
+      trackEvent("comment_delete", {
+        article_id: String(id),
+      });
+
+      const commentData = await getArticleComments(String(id));
+      const nextComments = (commentData.result ?? []).map(toUiComment);
+
+      setComments(nextComments);
+      setPost((prev) =>
+        prev ? { ...prev, comments: nextComments.length } : prev,
+      );
+    } catch (err) {
+      console.error("댓글 삭제 실패:", err);
+      alert("댓글 삭제에 실패했습니다.");
     }
   };
 
@@ -679,9 +706,21 @@ const CommunityDetailPage = () => {
                     <span className="text-sm font-medium text-foreground">
                       {comment.author}
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      {comment.date}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {comment.date}
+                      </span>
+                      {comment.isAuthor && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteComment(comment.id)}
+                          className="text-xs text-muted-foreground hover:text-destructive"
+                          aria-label="댓글 삭제"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
                     {comment.content}
@@ -710,6 +749,16 @@ const CommunityDetailPage = () => {
                       <span className="text-xs text-muted-foreground">
                         {reply.date}
                       </span>
+                      {reply.isAuthor && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteComment(reply.id)}
+                          className="ml-auto text-xs text-muted-foreground hover:text-destructive"
+                          aria-label="답글 삭제"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                     <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
                       {reply.content}

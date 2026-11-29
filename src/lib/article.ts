@@ -77,6 +77,7 @@ export type CommentItem = {
   createdAt: string;
   updatedAt: string;
   isAuthor: boolean;
+  author?: boolean;
 };
 
 export type CommentListResponse = {
@@ -185,6 +186,11 @@ export const reportArticle = async (
   body: { reason: string },
 ) => {
   const res = await api.post(`/articles/${articleId}/reports`, body);
+  return res.data;
+};
+
+export const deleteComment = async (commentId: string | number) => {
+  const res = await api.delete(`/comments/${commentId}`);
   return res.data;
 };
 
