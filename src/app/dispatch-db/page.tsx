@@ -39,6 +39,36 @@ const scoreRanges = [
   { label: "점수 없음", min: null, max: null },
 ];
 
+// 현재 페이지 주변 번호만 보여주고 나머지는 "…"로 줄임
+function getPageItems(
+  current: number,
+  total: number,
+  siblings: number,
+  withEdges: boolean,
+): (number | "…")[] {
+  const start = Math.max(1, current - siblings);
+  const end = Math.min(total, current + siblings);
+  const items: (number | "…")[] = [];
+
+  if (withEdges) {
+    if (start > 1) items.push(1);
+    if (start > 2) items.push("…");
+  } else if (start > 1) {
+    items.push("…");
+  }
+
+  for (let p = start; p <= end; p++) items.push(p);
+
+  if (withEdges) {
+    if (end < total - 1) items.push("…");
+    if (end < total) items.push(total);
+  } else if (end < total) {
+    items.push("…");
+  }
+
+  return items;
+}
+
 function DispatchDBPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -223,16 +253,16 @@ function DispatchDBPageContent() {
 
         {/* 테이블 */}
         <div className="card-elevated overflow-hidden">
-          <Table className="table-fixed">
+          <Table className="min-w-[640px] md:min-w-0 md:table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[12%]">국가</TableHead>
-                <TableHead className="w-[14%]">도시</TableHead>
-                <TableHead className="w-[20%]">학교</TableHead>
-                <TableHead className="w-[14%]">환산 점수</TableHead>
-                <TableHead className="w-[14%]">여행접근성</TableHead>
-                <TableHead className="w-[16%]">생활비</TableHead>
-                <TableHead className="w-[10%]">사이트</TableHead>
+                <TableHead className="w-[12%] whitespace-nowrap">국가</TableHead>
+                <TableHead className="w-[14%] whitespace-nowrap">도시</TableHead>
+                <TableHead className="w-[20%] whitespace-nowrap">학교</TableHead>
+                <TableHead className="w-[14%] whitespace-nowrap">환산 점수</TableHead>
+                <TableHead className="w-[14%] whitespace-nowrap">여행접근성</TableHead>
+                <TableHead className="w-[16%] whitespace-nowrap">생활비</TableHead>
+                <TableHead className="w-[10%] whitespace-nowrap">사이트</TableHead>
               </TableRow>
             </TableHeader>
 
@@ -280,7 +310,7 @@ function DispatchDBPageContent() {
                       <TableCell className="text-sm text-muted-foreground">
                         <button
                           onClick={() => setSchoolSearch(entry.country)}
-                          className="hover:text-primary hover:underline"
+                          className="text-left break-words hover:text-primary hover:underline"
                         >
                           {entry.country}
                         </button>
@@ -288,7 +318,7 @@ function DispatchDBPageContent() {
                       <TableCell className="text-sm text-muted-foreground">
                         <button
                           onClick={() => setSchoolSearch(entry.city)}
-                          className="hover:text-primary hover:underline"
+                          className="text-left break-words hover:text-primary hover:underline"
                         >
                           {entry.city}
                         </button>
@@ -317,12 +347,12 @@ function DispatchDBPageContent() {
                       </TableCell>
                       <TableCell>
                         <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded-full ${accessUI.class}`}
+                          className={`whitespace-nowrap text-xs font-bold px-2 py-0.5 rounded-full ${accessUI.class}`}
                         >
                           {accessUI.label}
                         </span>
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                         {entry.monthlyCost}
                       </TableCell>
                       <TableCell>
@@ -365,23 +395,36 @@ function DispatchDBPageContent() {
                 이전
               </Button>
 
-              <div className="flex items-center gap-1">
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                  (page) => (
-                    <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`h-8 min-w-8 rounded-md px-2 text-sm font-medium transition-colors ${
-                        currentPage === page
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-muted-foreground hover:bg-muted/80"
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  ),
-                )}
-              </div>
+              {[
+                { className: "flex items-center gap-1 sm:hidden", siblings: 1, withEdges: false },
+                { className: "hidden items-center gap-1 sm:flex", siblings: 2, withEdges: true },
+              ].map(({ className, siblings, withEdges }) => (
+                <div key={className} className={className}>
+                  {getPageItems(currentPage, totalPages, siblings, withEdges).map(
+                    (page, idx) =>
+                      page === "…" ? (
+                        <span
+                          key={`ellipsis-${idx}`}
+                          className="w-4 text-center text-sm text-muted-foreground"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={page}
+                          onClick={() => setCurrentPage(page)}
+                          className={`h-8 min-w-8 rounded-md px-2 text-sm font-medium transition-colors ${
+                            currentPage === page
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted text-muted-foreground hover:bg-muted/80"
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ),
+                  )}
+                </div>
+              ))}
 
               <Button
                 variant="outline"
