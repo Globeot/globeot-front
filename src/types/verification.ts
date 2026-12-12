@@ -29,3 +29,6 @@ export interface ApprovePayload {
   /** 최종 환산 점수 (100점 만점) */
   convertedScore: number;
 }
+
+/** 누락 처리 종류 */
+export type MissingType = "gpa" | "language";

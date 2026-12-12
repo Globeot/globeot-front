@@ -1,9 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, FileX, Send } from "lucide-react";
-import type { Submission } from "../../../../types/verification";
-import { approveSubmission } from "../../../../lib/verificationApi";
+import { Check, ChevronDown, FileX, Mail, Send } from "lucide-react";
+import type {
+  MissingType,
+  Submission,
+} from "../../../../types/verification";
+import {
+  approveSubmission,
+  markMissing,
+} from "../../../../lib/verificationApi";
 import {
   GPA_MAX,
   TEST_CONFIG,
@@ -14,6 +20,7 @@ import {
   toGpaPercent,
 } from "../../../../lib/score";
 import { formatDateTime } from "../../../../lib/format";
+import MissingConfirmModal from "./MissingConfirmModal";
 
 interface ReviewPanelProps {
   submission: Submission;
@@ -34,6 +41,12 @@ export default function ReviewPanel({
   const [scoreInput, setScoreInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // 누락 처리 (Lovable: 누락 버튼은 토글, 둘 다 켤 수 있음)
+  const [missingTypes, setMissingTypes] = useState<MissingType[]>([]);
+  const [missingModalOpen, setMissingModalOpen] = useState(false);
+  const [missingProcessing, setMissingProcessing] = useState(false);
+  const [missingError, setMissingError] = useState<string | null>(null);
 
   const config = TEST_CONFIG[submission.testType];
   const isApproved = submission.status === "approved";
@@ -66,6 +79,44 @@ export default function ReviewPanel({
       setSubmitting(false);
     }
   }
+
+  const hasMissing = missingTypes.length > 0;
+
+  function toggleMissing(type: MissingType) {
+    setMissingTypes((prev) =>
+      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
+    );
+  }
+
+  function closeMissingModal() {
+    if (missingProcessing) return;
+    setMissingModalOpen(false);
+    setMissingError(null);
+  }
+
+  async function handleMissingConfirm() {
+    if (!hasMissing) return;
+
+    setMissingProcessing(true);
+    setMissingError(null);
+    try {
+      // 버튼 순서(GPA → 어학)대로 보냄
+      const ordered = MISSING_BUTTONS.map((b) => b.type).filter((t) =>
+        missingTypes.includes(t),
+      );
+      await markMissing(submission.id, ordered);
+      setMissingModalOpen(false);
+      setMissingTypes([]);
+      // 삭제된 제출은 목록에서 빠지고, page에서 다음 대기 건으로 자동 이동
+      await onUpdated();
+    } catch {
+      setMissingError("메일 발송에 실패했어요. 다시 시도해주세요.");
+    } finally {
+      setMissingProcessing(false);
+    }
+  }
+
+  const busy = submitting || missingProcessing;
 
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-5">
@@ -152,7 +203,7 @@ export default function ReviewPanel({
       <button
         type="button"
         onClick={handleSubmit}
-        disabled={convertedScore === null || submitting}
+        disabled={convertedScore === null || hasMissing || busy}
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-primary/40"
       >
         <Send className="h-4 w-4" />
@@ -160,20 +211,62 @@ export default function ReviewPanel({
       </button>
       {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
 
-      {/* TODO(팀원): 누락 처리 — 메일 발송 + row 삭제 후 onUpdated() 호출. 연동하면 disabled 제거 */}
+      {/* 누락 처리: 토글로 표시 → 반려 메일 보내기 → 확인 모달 → 메일 발송 + 제출 삭제 */}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {MISSING_BUTTONS.map(({ type, label }) => (
-          <button
-            key={type}
-            type="button"
-            disabled
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <FileX className="h-4 w-4" />
-            {label}
-          </button>
-        ))}
+        {MISSING_BUTTONS.map(({ type, label }) => {
+          const active = missingTypes.includes(type);
+
+          return (
+            <button
+              key={type}
+              type="button"
+              aria-pressed={active}
+              onClick={() => toggleMissing(type)}
+              disabled={busy}
+              className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                active
+                  ? "border-red-400 bg-red-50 text-red-600"
+                  : "border-gray-200 text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              <FileX className="h-4 w-4" />
+              {label}
+            </button>
+          );
+        })}
       </div>
+
+      {hasMissing && (
+        <>
+          <p className="mt-2 text-xs text-red-500">
+            누락으로 표시한 항목이 있으면 환산 점수를 등록할 수 없어요. 같은
+            버튼을 다시 눌러 취소할 수 있어요.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setMissingError(null);
+              setMissingModalOpen(true);
+            }}
+            disabled={busy}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-red-500 py-3 text-sm font-medium text-white transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-red-300"
+          >
+            <Mail className="h-4 w-4" />
+            반려 안내 메일 보내기
+          </button>
+        </>
+      )}
+
+      {missingModalOpen && hasMissing && (
+        <MissingConfirmModal
+          submission={submission}
+          missingTypes={missingTypes}
+          processing={missingProcessing}
+          error={missingError}
+          onConfirm={handleMissingConfirm}
+          onClose={closeMissingModal}
+        />
+      )}
     </section>
   );
 }
