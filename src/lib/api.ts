@@ -27,8 +27,10 @@ api.interceptors.response.use(
     }
 
     const status = error.response?.status;
+    // 관리자 전용 API의 403(ADMIN4031)은 "권한 없음"이라 로그아웃시키지 않음
+    const isAdminOnly = error.response?.data?.code === "ADMIN4031";
 
-    if (status === 401 || status === 403) {
+    if ((status === 401 || status === 403) && !isAdminOnly) {
       const hadToken = !!localStorage.getItem("accessToken");
 
       localStorage.removeItem("accessToken");

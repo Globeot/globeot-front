@@ -8,6 +8,7 @@ import type {
 } from "../../../../types/verification";
 import {
   approveSubmission,
+  getApiError,
   markMissing,
 } from "../../../../lib/verificationApi";
 import {
@@ -17,7 +18,6 @@ import {
   formatLanguageScore,
   getScoreOptions,
   isValidGpa,
-  toGpaPercent,
 } from "../../../../lib/score";
 import { formatDateTime } from "../../../../lib/format";
 import MissingConfirmModal from "./MissingConfirmModal";
@@ -65,16 +65,12 @@ export default function ReviewPanel({
     setSubmitting(true);
     setError(null);
     try {
-      await approveSubmission(submission.id, {
-        gpaPercent: toGpaPercent(gpa),
-        languageScore: score,
-        convertedScore,
-      });
+      await approveSubmission(submission.id, { gpa, languageScore: score });
       setGpaInput("");
       setScoreInput("");
       await onUpdated();
-    } catch {
-      setError("등록에 실패했어요. 다시 시도해주세요.");
+    } catch (err) {
+      setError(getApiError(err).message ?? "등록에 실패했어요. 다시 시도해주세요.");
     } finally {
       setSubmitting(false);
     }
@@ -109,8 +105,10 @@ export default function ReviewPanel({
       setMissingTypes([]);
       // 삭제된 제출은 목록에서 빠지고, page에서 다음 대기 건으로 자동 이동
       await onUpdated();
-    } catch {
-      setMissingError("메일 발송에 실패했어요. 다시 시도해주세요.");
+    } catch (err) {
+      setMissingError(
+        getApiError(err).message ?? "메일 발송에 실패했어요. 다시 시도해주세요.",
+      );
     } finally {
       setMissingProcessing(false);
     }

@@ -1,26 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { getMyProfile } from "../../lib/user";
 
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
-type AccessState = "checking" | "allowed" | "forbidden";
-
-/**
- * 관리자 여부 판별
- * TODO: 백엔드에서 관리자 구분 값(예: profile.role === "ADMIN")을 확정하면 맞게 수정
- * 지금은 role 값이 없으면 전부 막힘 → mock 모드에서는 통과
- */
-function isAdmin(profile: unknown): boolean {
-  return (profile as { role?: string } | null)?.role === "ADMIN";
+/** 로그인·로그아웃(auth-changed)이나 다른 탭의 변경을 따라감 */
+function subscribe(onChange: () => void) {
+  window.addEventListener("auth-changed", onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener("auth-changed", onChange);
+    window.removeEventListener("storage", onChange);
+  };
 }
+const getHasToken = () => !!localStorage.getItem("accessToken");
+/** 서버 렌더링 중에는 아직 모름 */
+const getServerHasToken = () => null;
 
 /**
- * /admin 이하 모든 페이지 접근 제한 (화면용)
- * 실제 권한 검사는 백엔드 API에서 해야 함 — 여기서는 일반 사용자가 화면을 못 보게만 막음
+ * /admin 이하 페이지 접근 제한
+ * - 로그인 안 했으면 로그인 페이지로 보냄
+ * - 관리자 여부는 프로필 API에 role이 없어서 여기서 판별하지 않음.
+ *   관리자 API가 403(ADMIN4031)을 주면 각 페이지에서 "접근 권한이 없어요"를 보여줌
+ *   (실제 권한 검사는 서버의 users.role = ADMIN)
  */
 export default function AdminLayout({
   children,
@@ -28,56 +31,21 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [access, setAccess] = useState<AccessState>(
-    USE_MOCK ? "allowed" : "checking",
+  const hasToken = useSyncExternalStore(
+    subscribe,
+    getHasToken,
+    getServerHasToken,
   );
+  const ready = USE_MOCK || hasToken === true;
 
   useEffect(() => {
-    if (USE_MOCK) return;
+    if (!USE_MOCK && hasToken === false) router.replace("/login");
+  }, [hasToken, router]);
 
-    const token = localStorage.getItem("accessToken");
-    if (!token) {
-      router.replace("/login");
-      return;
-    }
-
-    let cancelled = false;
-    getMyProfile()
-      .then((profile) => {
-        if (!cancelled) setAccess(isAdmin(profile) ? "allowed" : "forbidden");
-      })
-      .catch(() => {
-        if (!cancelled) setAccess("forbidden");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [router]);
-
-  if (access === "checking") {
+  if (!ready) {
     return (
       <div className="mx-auto max-w-7xl px-6 py-10 text-sm text-gray-500">
-        권한 확인 중...
-      </div>
-    );
-  }
-
-  if (access === "forbidden") {
-    return (
-      <div className="mx-auto flex max-w-7xl flex-col items-center px-6 py-24 text-center">
-        <h1 className="text-xl font-bold text-gray-900">
-          접근 권한이 없어요
-        </h1>
-        <p className="mt-2 text-sm text-gray-500">
-          관리자만 볼 수 있는 페이지예요
-        </p>
-        <Link
-          href="/"
-          className="mt-6 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          홈으로 가기
-        </Link>
+        확인 중...
       </div>
     );
   }

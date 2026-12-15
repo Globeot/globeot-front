@@ -1,4 +1,5 @@
 import api from "./api";
+import { calcConvertedScore } from "./score";
 import type {
   ApprovePayload,
   MissingType,
@@ -26,7 +27,7 @@ type ApiResponse<T> = {
   result: T;
 };
 
-// TODO: 엔드포인트 경로·응답 형식은 백엔드 명세에 맞게 수정
+/** GET /admin/verifications — 제출 전체 (서버에서 최신순 정렬, 관리자 아니면 403) */
 export async function fetchSubmissions(): Promise<Submission[]> {
   if (USE_MOCK) {
     await mockDelay(400);
@@ -40,7 +41,7 @@ export async function fetchSubmissions(): Promise<Submission[]> {
   return data.result;
 }
 
-/** 승인 전이면 새로 등록, 승인된 제출이면 덮어쓰기 */
+/** 승인 전이면 새로 등록, 승인된 제출이면 덮어쓰기. 환산 점수는 서버가 계산 */
 export async function approveSubmission(
   id: number,
   payload: ApprovePayload,
@@ -52,7 +53,11 @@ export async function approveSubmission(
           ? {
               ...s,
               status: "approved",
-              convertedScore: payload.convertedScore,
+              convertedScore: calcConvertedScore(
+                s.testType,
+                payload.gpa,
+                payload.languageScore,
+              ),
               approvedAt: new Date().toISOString(),
             }
           : s,
@@ -64,16 +69,19 @@ export async function approveSubmission(
 }
 
 /**
- * 누락 처리 (PRD): 글로벗 사용자에게 "[글로벗] 지원 인증 반려 안내" 메일 발송 → 해당 제출(row) 삭제
- * - GPA·어학 둘 다 누락일 수 있어서 한 번에 여러 개를 보냄 (메일 1통 + 삭제 1번)
- * - 메일만 가고 삭제가 실패하는 일이 없도록 백엔드에서 API 하나로 묶어 처리
+ * 누락 처리: POST /admin/verifications/{id}/reject
+ * 서버가 "[글로벗] 지원 인증 반려 안내" 메일을 보낸 뒤 제출을 삭제함 (메일 실패 시 삭제 안 함)
  *
- * TODO: 백엔드와 경로·body 형식 확정 후 수정 (지금은 가정한 값)
+ * 서버가 받는 type: "gpa" | "language" (한 번에 하나)
+ * TODO: 둘 다 누락이면 "both"를 보냄 — 백엔드에 "both" 지원 추가 요청 필요
+ *       (지금 서버는 "누락 종류는 gpa 또는 language 여야 합니다" 400 에러를 줌, 메일·삭제는 안 일어남)
  */
 export async function markMissing(
   id: number,
   missingTypes: MissingType[],
 ): Promise<void> {
+  const type = missingTypes.length > 1 ? "both" : missingTypes[0];
+
   if (USE_MOCK) {
     await mockDelay();
     if (MOCK_SCENARIO === "missing-error") {
@@ -83,8 +91,18 @@ export async function markMissing(
     return;
   }
 
-  await api.post(`/admin/verifications/${id}/missing`, { types: missingTypes });
+  await api.post(`/admin/verifications/${id}/reject`, { type });
 }
+
+/** 서버 에러 응답({ code, message })에서 코드·메시지 꺼내기 */
+export function getApiError(err: unknown): { code?: string; message?: string } {
+  const data = (err as { response?: { data?: { code?: string; message?: string } } })
+    ?.response?.data;
+  return { code: data?.code, message: data?.message };
+}
+
+/** 관리자가 아닐 때 서버가 주는 에러 코드 (403) */
+export const ADMIN_ONLY_CODE = "ADMIN4031";
 
 /* ---------- mock 데이터 (public/mock/의 테스트 이미지 사용) ---------- */
 
@@ -119,7 +137,7 @@ let mockSubmissions: Submission[] = [
     id: 3,
     nickname: "뮌헨가고싶다",
     email: "park@ewha.ac.kr",
-    testType: "TOEFL_OLD",
+    testType: "TOEFL_NEW",
     semester: "2027-1",
     submittedAt: "2026-12-02T18:40:00",
     status: "pending",
@@ -145,7 +163,7 @@ let mockSubmissions: Submission[] = [
     id: 5,
     nickname: "바르샤바파견",
     email: "jung@ewha.ac.kr",
-    testType: "TOEFL_OLD",
+    testType: "TOEFL_NEW",
     semester: "2027-2",
     submittedAt: "2026-11-26T16:48:00",
     status: "approved",
