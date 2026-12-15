@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Check } from "lucide-react";
 import type { Submission } from "../../../../types/verification";
 import { TEST_CONFIG } from "../../../../lib/score";
-import { formatDateTime } from "../../../../lib/format";
+import { formatDateTime, parseServerDate } from "../../../../lib/format";
 
 interface SubmissionListProps {
   submissions: Submission[];
@@ -12,7 +12,7 @@ interface SubmissionListProps {
   onSelect: (id: number) => void;
 }
 
-const toTime = (iso: string | null) => (iso ? new Date(iso).getTime() : 0);
+const toTime = (iso: string | null) => (iso ? parseServerDate(iso).getTime() : 0);
 
 export default function SubmissionList({
   submissions,

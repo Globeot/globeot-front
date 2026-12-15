@@ -1,4 +1,5 @@
-export type TestType = "TOEFL_OLD" | "TOEFL_NEW" | "IELTS";
+/** 개정 전 TOEFL은 백엔드에서 더 이상 받지 않음 */
+export type TestType = "TOEFL_NEW" | "IELTS";
 
 export type SubmissionStatus = "pending" | "approved";
 
@@ -20,12 +21,16 @@ export interface Submission {
   approvedAt: string | null;
 }
 
-/** 점수 등록 시 백엔드로 보내는 값 */
+/**
+ * 점수 등록 시 백엔드로 보내는 값 (POST /admin/verifications/{id}/approve)
+ * 백분위·환산 점수는 서버가 공식 환산표로 계산해서 저장함
+ */
 export interface ApprovePayload {
-  /** GPA 백분위 (100점 만점) */
-  gpaPercent: number;
-  /** TOEFL / IELTS 원점수 */
+  /** 학점 원점수 (4.3 만점, 예: 3.92) */
+  gpa: number;
+  /** 어학 원점수 (TOEFL 1.0~6.0 / IELTS 6.0~9.0, 0.5 단위) */
   languageScore: number;
-  /** 최종 환산 점수 (100점 만점) */
-  convertedScore: number;
 }
+
+/** 누락 처리 종류 */
+export type MissingType = "gpa" | "language";

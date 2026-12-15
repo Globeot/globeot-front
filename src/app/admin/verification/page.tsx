@@ -1,8 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type { Submission } from "../../../types/verification";
-import { fetchSubmissions } from "../../../lib/verificationApi";
+import {
+  ADMIN_ONLY_CODE,
+  fetchSubmissions,
+  getApiError,
+} from "../../../lib/verificationApi";
 import SubmissionList from "./_components/SubmissionList";
 import DocumentViewer from "./_components/DocumentViewer";
 import ReviewPanel from "./_components/ReviewPanel";
@@ -12,6 +17,7 @@ export default function AdminVerificationPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
 
   const loadSubmissions = useCallback(async () => {
     setError(null);
@@ -24,7 +30,12 @@ export default function AdminVerificationPage() {
           ? prev
           : ((data.find((s) => s.status === "pending") ?? data[0])?.id ?? null),
       );
-    } catch {
+    } catch (err) {
+      // 관리자가 아니면 서버가 403(ADMIN4031)을 줌
+      if (getApiError(err).code === ADMIN_ONLY_CODE) {
+        setForbidden(true);
+        return;
+      }
       setError("목록을 불러오지 못했어요.");
     } finally {
       setLoading(false);
@@ -36,6 +47,23 @@ export default function AdminVerificationPage() {
   }, [loadSubmissions]);
 
   const selected = submissions.find((s) => s.id === selectedId) ?? null;
+
+  if (forbidden) {
+    return (
+      <div className="mx-auto flex max-w-7xl flex-col items-center px-6 py-24 text-center">
+        <h1 className="text-xl font-bold text-gray-900">접근 권한이 없어요</h1>
+        <p className="mt-2 text-sm text-gray-500">
+          관리자만 볼 수 있는 페이지예요
+        </p>
+        <Link
+          href="/"
+          className="mt-6 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          홈으로 가기
+        </Link>
+      </div>
+    );
+  }
 
   return (
     // 레이아웃에 이미 <main>이 있어서 div 사용
