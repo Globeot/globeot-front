@@ -4,6 +4,8 @@ export type ProfileResponse = {
   nickname?: string;
   email?: string;
   stage?: "PRE_ASSIGN" | "PRE_DEPART" | "ABROAD" | "RETURNED";
+  /** 관리자면 "ADMIN" */
+  role?: "ADMIN" | "USER";
 };
 
 export type MyArticle = {

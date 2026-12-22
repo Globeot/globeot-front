@@ -14,6 +14,7 @@ const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
  * - NEXT_PUBLIC_MOCK_SCENARIO=empty   → 목록이 빈 상태
  * - NEXT_PUBLIC_MOCK_SCENARIO=error   → 목록 불러오기 실패
  * - NEXT_PUBLIC_MOCK_SCENARIO=missing-error → 누락 처리 실패
+ * - NEXT_PUBLIC_MOCK_SCENARIO=many  → 실제 서버처럼 90건 (긴 목록 확인용)
  */
 const MOCK_SCENARIO = process.env.NEXT_PUBLIC_MOCK_SCENARIO;
 
@@ -173,3 +174,27 @@ let mockSubmissions: Submission[] = [
     approvedAt: "2026-11-27T11:02:00",
   },
 ];
+
+/** many 시나리오: 실제 서버처럼 목록을 90건으로 늘림 */
+if (MOCK_SCENARIO === "many") {
+  const NAMES = ["교환준비중", "런던가자", "토론토러버", "빈에서살래", "헬싱키행", "멜버른꿈나무", "도쿄유학", "암스테르담"];
+  const extra: Submission[] = Array.from({ length: 85 }, (_, i) => {
+    const id = 100 + i;
+    const approved = i % 3 === 0;
+    const day = String(1 + (i % 28)).padStart(2, "0");
+    return {
+      id,
+      nickname: `${NAMES[i % NAMES.length]}${id}`,
+      email: `user${id}@ewha.ac.kr`,
+      testType: i % 2 === 0 ? "TOEFL_NEW" : "IELTS",
+      semester: i % 2 === 0 ? "2027-1" : "2027-2",
+      submittedAt: `2026-11-${day}T${String(8 + (i % 10)).padStart(2, "0")}:15:00Z`,
+      status: approved ? "approved" : "pending",
+      gpaImageUrl: "/mock/gpa.png",
+      languageImageUrl: "/mock/language.png",
+      convertedScore: approved ? 80 + (i % 20) : null,
+      approvedAt: approved ? `2026-12-${day}T10:00:00Z` : null,
+    };
+  });
+  mockSubmissions = [...mockSubmissions, ...extra];
+}

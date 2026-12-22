@@ -10,17 +10,30 @@ import {
   MessageSquare,
   GraduationCap,
   Trophy,
+  ShieldCheck,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "./ui/button";
 import { trackEvent } from "../lib/gtag";
 import { initAmplitude, resetAmplitudeUser } from "../lib/amplitude";
+import { getMyProfile } from "../lib/user";
 
 const navItems = [
   { path: "/community", label: "커뮤니티", icon: MessageSquare },
   { path: "/application-db", label: "지원 랭킹", icon: Trophy },
   { path: "/dispatch-db", label: "학교별 DB", icon: GraduationCap },
 ];
+
+/** role이 ADMIN인 사용자에게만 보이는 탭 */
+const adminNavItem = {
+  path: "/admin/verification",
+  activePrefix: "/admin",
+  label: "관리자",
+  icon: ShieldCheck,
+};
+
+/** 로컬 mock 모드에서는 로그인 없이도 관리자 탭을 보여줘서 화면 확인 가능하게 */
+const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
 const getTokenExpiration = (token: string): number | null => {
   try {
@@ -53,6 +66,7 @@ const getTokenExpiration = (token: string): number | null => {
 const GNB = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const pathname = usePathname();
 
@@ -73,6 +87,7 @@ const GNB = () => {
 
       if (!token) {
         setIsLoggedIn(false);
+        setIsAdmin(USE_MOCK);
         return;
       }
 
@@ -81,10 +96,20 @@ const GNB = () => {
       // JWT에 exp가 있고 이미 만료된 경우
       if (expiresAt !== null && expiresAt <= Date.now()) {
         setIsLoggedIn(false);
+        setIsAdmin(USE_MOCK);
         return;
       }
 
       setIsLoggedIn(true);
+
+      // 관리자 탭 표시 여부 (프로필 응답의 role)
+      if (USE_MOCK) {
+        setIsAdmin(true);
+      } else {
+        getMyProfile()
+          .then((profile) => setIsAdmin(profile?.role === "ADMIN"))
+          .catch(() => setIsAdmin(false));
+      }
 
       // 토큰 만료 시 페이지를 새로 로드하여 분석도 종료
       if (expiresAt !== null) {
@@ -138,6 +163,7 @@ const GNB = () => {
         window.dispatchEvent(new Event("auth-changed"));
 
         setIsLoggedIn(false);
+        setIsAdmin(false);
         setMobileOpen(false);
 
         window.location.replace("/");
@@ -145,6 +171,13 @@ const GNB = () => {
     } else {
       setMobileOpen(false);
     }
+  };
+
+  const items = isAdmin ? [...navItems, adminNavItem] : navItems;
+
+  const isItemActive = (item: (typeof items)[number]) => {
+    const base = "activePrefix" in item ? item.activePrefix : item.path;
+    return pathname === base || pathname.startsWith(base + "/");
   };
 
   return (
@@ -163,9 +196,8 @@ const GNB = () => {
 
         {/* 데스크톱 메뉴 */}
         <nav className="hidden md:flex items-center gap-2">
-          {navItems.map((item) => {
-            const isActive =
-              pathname === item.path || pathname.startsWith(item.path + "/");
+          {items.map((item) => {
+            const isActive = isItemActive(item);
 
             return (
               <Link
@@ -229,12 +261,10 @@ const GNB = () => {
             className="md:hidden overflow-hidden border-t bg-card"
           >
             <nav className="flex flex-col p-4 gap-1">
-              {navItems.map((item) => {
+              {items.map((item) => {
                 const Icon = item.icon;
 
-                const isActive =
-                  pathname === item.path ||
-                  pathname.startsWith(item.path + "/");
+                const isActive = isItemActive(item);
 
                 return (
                   <Link
