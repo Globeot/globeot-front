@@ -51,9 +51,12 @@ export default function AdminVerificationPage() {
   if (forbidden) {
     return (
       <div className="mx-auto flex max-w-7xl flex-col items-center px-6 py-24 text-center">
-        <h1 className="text-xl font-bold text-gray-900">접근 권한이 없어요</h1>
+        <h1 className="text-xl font-bold text-gray-900">
+          승인되지 않은 페이지예요
+        </h1>
         <p className="mt-2 text-sm text-gray-500">
-          관리자만 볼 수 있는 페이지예요
+          관리자 계정으로만 볼 수 있어요. 권한이 필요하면 운영진에게
+          문의해주세요.
         </p>
         <Link
           href="/"
