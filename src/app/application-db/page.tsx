@@ -478,6 +478,9 @@ const ApplicationDBPage = () => {
                 <ImageIcon className="inline h-4 w-4 mr-1" /> 유레카 지원 확정
                 캡쳐본, GPA (이미지)
               </Label>
+              <p className="mb-2 text-xs text-muted-foreground">
+                학점(누계평균)이 보이는 화면을 올려주세요
+              </p>
               <ImageUploadButton
                 onUpload={(files) => setCertFile(files[0])}
                 allowPdf={false}
@@ -488,6 +491,9 @@ const ApplicationDBPage = () => {
                 <Upload className="inline h-4 w-4 mr-1" /> 어학성적표 (PDF 또는
                 이미지)
               </Label>
+              <p className="mb-2 text-xs text-muted-foreground">
+                점수(Overall)가 보이는 화면을 올려주세요
+              </p>
               <ImageUploadButton
                 onUpload={(files) => setScoreFile(files[0])}
                 allowPdf={true}
